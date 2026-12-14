@@ -217,6 +217,11 @@ svg.ic{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.9;str
 @keyframes up{from{transform:translate(-50%,60%);opacity:0}}
 .panel.full{top:0;max-height:none;border-radius:0;display:flex;flex-direction:column;align-items:center;text-align:center;gap:14px;padding-top:calc(env(safe-area-inset-top) + 18px)}
 .grab{width:42px;height:5px;border-radius:9px;background:var(--p300);margin:-8px auto 14px;opacity:.7}
+.erow{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+.erow .et{flex:1;min-width:0;min-height:44px;border-radius:14px;border:1px solid var(--glass-line);background:var(--field);padding:0 8px;font-weight:600}
+.erow input{width:52px;min-height:44px;border-radius:14px;border:1px solid var(--glass-line);background:var(--field);text-align:center;font-weight:700}
+.erow .ib{min-width:34px;min-height:44px;border-radius:12px;background:transparent;font-size:13px;color:var(--p700)}
+.erow .rm{color:#c0392b}
 .field{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:700}
 .field input,.field select{min-height:48px;border-radius:16px;border:1px solid var(--glass-line);background:var(--field);padding:0 14px;font-weight:600}
 .big{position:relative;width:min(78vw,300px);aspect-ratio:1;margin:6px auto}
@@ -629,7 +634,7 @@ const monday=d=>{const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.se
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let S=load();
 function load(){try{const j=JSON.parse(localStorage.getItem(KEY));if(j&&j.v===1)return j}catch(e){}
-  return {v:1,name:'',start:iso(monday(new Date())),weekOverride:null,gym:{},run:{}}}
+  return {v:1,name:'',start:iso(monday(new Date())),weekOverride:null,gym:{},run:{},runOv:{}}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 const today=()=>new Date();
 function planWeek(){if(S.weekOverride)return S.weekOverride;
@@ -640,7 +645,15 @@ function fmt(s){if(s<60)return s+' seg';const m=Math.floor(s/60),r=s%60;return r
 function mmss(ms){const s=Math.max(0,Math.ceil(ms/1000));return Math.floor(s/60)+':'+pad(s%60)}
 
 /* ---------- generador de salidas ---------- */
+function autoDesc(segs){let a=segs.slice();if(a.length>2&&a[0].t==='warm')a.shift();if(a.length>1&&a[a.length-1].t==='cool')a.pop();
+  if(a.length>=4&&a.length%2===0&&a.every((x,i)=>x.t===a[i%2].t&&x.s===a[i%2].s))return a.length/2+' × ('+fmt(a[0].s)+' '+SEGL[a[0].t].toLowerCase()+' + '+fmt(a[1].s)+' '+SEGL[a[1].t].toLowerCase()+')';
+  return a.length+' etapas a tu medida'}
+const runOvKey=(w,k)=>w+'|'+k;
+const runOv=(w,k)=>S.runOv&&S.runOv[runOvKey(w,k)];
 function runSession(kind,w){
+  const ov=runOv(w,kind);
+  if(ov&&ov.segs&&ov.segs.length){const segs=ov.segs.map(x=>({t:x.t,s:x.s})),total=segs.reduce((a,x)=>a+x.s,0);
+    return {kind,title:KIND_N[kind],segs,total,mins:Math.round(total/60),desc:ov.desc||autoDesc(segs),edited:1}}
   const segs=[],push=(t,s)=>{if(s>0)segs.push({t,s})};
   let desc='';
   if(kind==='easy'||kind==='short'){
@@ -1000,7 +1013,7 @@ function vCorrer(){const w=ctx.runWeek||planWeek(),cur=planWeek(),mon=monday(tod
   return `<div class="wgrid" id="weeks">${[1,2,3,4,5,6,7,8].map(n=>`<button class="wk glass" data-w="${n}" aria-pressed="${n===w}"><small>Sem</small>${n}</button>`).join('')}</div>
   <section class="glass card"><div class="row between"><h3>Semana ${w} · ${PHASE[w]}</h3>${w===cur?'<span class="chip hot">Esta semana</span>':''}</div><p class="muted small" style="margin:4px 0 0">${PHASE_T[PHASE[w]]}</p></section>
   ${kinds.map(k=>{const r=runSession(k,w),d=iso(dateFor(mon,dows[k])),dn=runDone(d,k);
-    return `<button class="sess glass" data-kind="${k}" data-date="${d}"><span class="badge run ${dn?'done':''}">${dn?ICON_OK:runBadge(k)}</span><span class="grow"><div class="eyebrow">${DIAS[dows[k]]} · ${r.mins} min</div><h3>${r.title}</h3><span class="muted small ell">${esc(r.desc)}</span></span>${dn?'<span class="chip ok">Hecho</span>':''}</button>`}).join('')}`}
+    return `<button class="sess glass" data-kind="${k}" data-date="${d}"><span class="badge run ${dn?'done':''}">${dn?ICON_OK:runBadge(k)}</span><span class="grow"><div class="eyebrow">${DIAS[dows[k]]} · ${r.mins} min</div><h3>${r.title}</h3><span class="muted small ell">${esc(r.desc)}</span></span>${dn?'<span class="chip ok">Hecho</span>':r.edited?'<span class="chip">Editada</span>':''}</button>`}).join('')}`}
 function tl(segs){return segs.map((s,k)=>`<i class="t-${s.t}" style="--k:${k};flex:${s.s} 1 0"></i>`).join('')}
 function bindCorrer(){document.querySelectorAll('#weeks .wk').forEach(b=>b.onclick=()=>{ctx.runWeek=+b.dataset.w;render()});
   document.querySelectorAll('.sess[data-kind]').forEach(b=>b.onclick=()=>openRun(b.dataset.kind,ctx.runWeek||planWeek(),b.dataset.date))}
@@ -1028,10 +1041,51 @@ function closeSheet(){$('#sheet').classList.remove('open');$('#sheet').innerHTML
 function openRun(kind,w,date){const r=runSession(kind,w),dn=runDone(date,kind);
   sheet(`<div class="eyebrow">Semana ${w} · ${PHASE[w]}</div><h2 style="margin:4px 0 4px">${r.title}</h2><p class="muted" style="margin:0">${r.mins} min · ${esc(r.desc)}</p>
    <div class="timeline">${tl(r.segs)}</div>${stepsHtml(r.segs)}
-   <div class="stack" style="margin-top:16px;gap:10px"><button class="btn ${dn?'soft':''}" id="mk">${dn?'Hecha. Tocá para deshacer':'Ya la hice'}</button><button class="btn soft small" id="cl" style="align-self:center">Cerrar</button></div>`);
+   <div class="stack" style="margin-top:16px;gap:10px"><button class="btn ${dn?'soft':''}" id="mk">${dn?'Hecha. Tocá para deshacer':'Ya la hice'}</button><div class="row" style="gap:10px;justify-content:center"><button class="btn soft small" id="ed">${r.edited?'Editar (personalizada)':'Editar esta salida'}</button><button class="btn soft small" id="cl">Cerrar</button></div></div>`);
   mountRuns($('#sheet'));
+  $('#ed').onclick=()=>editRun(kind,w,date);
   $('#mk').onclick=()=>{if(dn){delete S.run[gk(date,kind)];save();closeSheet();render()}else askFeel(kind,r,date)};
   $('#cl').onclick=closeSheet}
+const SEG_OPTS=[['warm','Calentar'],['run','Trotar'],['fast','Rápido'],['easy','Suave'],['walk','Caminar'],['cool','Enfriar']];
+function editRun(kind,w,date,draft){
+  const r=runSession(kind,w),segs=draft||r.segs.map(x=>({t:x.t,s:x.s}));
+  const row=(x,i)=>`<div class="erow" data-i="${i}"><select class="et" aria-label="Tipo">${SEG_OPTS.map(o=>`<option value="${o[0]}" ${o[0]===x.t?'selected':''}>${o[1]}</option>`).join('')}</select>
+    <input class="em" type="number" min="0" max="180" inputmode="numeric" value="${Math.floor(x.s/60)}" aria-label="Minutos"><span>:</span><input class="es" type="number" min="0" max="59" inputmode="numeric" value="${x.s%60}" aria-label="Segundos">
+    <button class="ib up" aria-label="Subir">▲</button><button class="ib dn" aria-label="Bajar">▼</button><button class="ib rm" aria-label="Quitar">✕</button></div>`;
+  sheet(`<div class="eyebrow">Semana ${w} · ${PHASE[w]}</div><h2 style="margin:4px 0 4px">Editar ${r.title.toLowerCase()}</h2>
+   <p class="muted small" style="margin:0 0 10px">Cada fila es una etapa: tipo, minutos y segundos. Solo cambia esta salida de esta semana.</p>
+   <div id="erows">${segs.map(row).join('')}</div>
+   <div class="row" style="gap:8px;margin:10px 0"><button class="btn soft small grow" id="ad">+ Etapa</button><button class="btn soft small grow" id="rp">+ Repetir bloque</button></div>
+   <p class="muted small" id="etot" style="margin:0 0 10px;text-align:center"></p>
+   <div class="stack" style="gap:10px"><button class="btn" id="sv2">Guardar cambios</button><div class="row" style="gap:10px;justify-content:center"><button class="btn soft small" id="rs2" ${r.edited?'':'disabled style="opacity:.4"'}>Volver al original</button><button class="btn soft small" id="cn">Cancelar</button></div></div>`);
+  const read=()=>[...document.querySelectorAll('#erows .erow')].map(e=>({t:e.querySelector('.et').value,s:Math.max(0,Math.min(10800,(+e.querySelector('.em').value||0)*60+(+e.querySelector('.es').value||0)))}));
+  const tot=()=>{const t=read().reduce((a,x)=>a+x.s,0);$('#etot').textContent='Total: '+Math.round(t/60)+' min'};
+  const redraw=d=>editRun(kind,w,date,d);
+  document.querySelectorAll('#erows .erow').forEach(e=>{const i=+e.dataset.i;
+    e.querySelectorAll('input,select').forEach(f=>f.oninput=tot);
+    e.querySelector('.rm').onclick=()=>{const d=read();d.splice(i,1);redraw(d)};
+    e.querySelector('.up').onclick=()=>{const d=read();if(i>0){[d[i-1],d[i]]=[d[i],d[i-1]];redraw(d)}};
+    e.querySelector('.dn').onclick=()=>{const d=read();if(i<d.length-1){[d[i+1],d[i]]=[d[i],d[i+1]];redraw(d)}}});
+  $('#ad').onclick=()=>{const d=read();d.push({t:'run',s:300});redraw(d)};
+  $('#rp').onclick=()=>repBlock(read(),redraw);
+  $('#cn').onclick=()=>openRun(kind,w,date);
+  $('#rs2').onclick=()=>{if(!r.edited)return;S.runOv&&delete S.runOv[runOvKey(w,kind)];save();closeSheet();render();toast('Volvió al plan original')};
+  $('#sv2').onclick=()=>{const d=read().filter(x=>x.s>0);if(!d.length){toast('Agregá al menos una etapa');return}
+    S.runOv=S.runOv||{};S.runOv[runOvKey(w,kind)]={segs:d};save();closeSheet();render();toast('Salida guardada')};
+  tot()}
+function repBlock(cur,back){
+  sheet(`<h2>Repetir bloque</h2><p class="muted small" style="margin:6px 0 12px">Agrega al final (antes de la vuelta a la calma) N repeticiones de dos etapas.</p>
+   <div class="stack" style="gap:10px"><label class="field">Repeticiones<input id="rn" type="number" min="1" max="40" value="5" inputmode="numeric"></label>
+   <label class="field">Primera etapa<select id="rt1">${SEG_OPTS.map(o=>`<option value="${o[0]}" ${o[0]==='run'?'selected':''}>${o[1]}</option>`).join('')}</select></label>
+   <label class="field">Duración (seg)<input id="rs1" type="number" min="5" max="5400" value="120" inputmode="numeric"></label>
+   <label class="field">Segunda etapa<select id="rt2">${SEG_OPTS.map(o=>`<option value="${o[0]}" ${o[0]==='walk'?'selected':''}>${o[1]}</option>`).join('')}</select></label>
+   <label class="field">Duración (seg)<input id="rs3" type="number" min="0" max="5400" value="60" inputmode="numeric"></label>
+   <button class="btn" id="go">Agregar</button><button class="btn soft small" id="bk2" style="align-self:center">Volver</button></div>`);
+  $('#bk2').onclick=()=>back(cur);
+  $('#go').onclick=()=>{const n=Math.max(1,Math.min(40,+$('#rn').value||1)),a={t:$('#rt1').value,s:Math.max(5,+$('#rs1').value||60)},b={t:$('#rt2').value,s:Math.max(0,+$('#rs3').value||0)};
+    const d=cur.slice();let at=d.length;if(at&&d[at-1].t==='cool')at--;
+    const add=[];for(let i=0;i<n;i++){add.push({...a});if(b.s>0)add.push({...b})}
+    d.splice(at,0,...add);back(d)}}
 function askFeel(kind,r,date){sheet(`<h2>¿Cómo te sentiste?</h2><p class="muted" style="margin:6px 0 0">Esto me ayuda a ajustar la próxima semana.</p><div class="feel">${FEEL.map(f=>`<button data-f="${f[0]}"><b>${f[0]}</b>${f[1]}</button>`).join('')}</div>`);
   document.querySelectorAll('.feel button').forEach(b=>b.onclick=()=>{S.run[gk(date,kind)]={done:true,feel:+b.dataset.f,mins:r.mins};save();
     const bb=b.getBoundingClientRect();burst(bb.left+bb.width/2,bb.top,22);closeSheet();render();toast(+b.dataset.f<=2?'Bien hecho. Si cuesta, repetí esta semana.':'Salida guardada. Excelente.')})}
@@ -1048,7 +1102,7 @@ function openSettings(){sheet(`<h2>Ajustes</h2><div class="stack" style="margin-
   $('#rcf').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{const j=JSON.parse(t);if(!j||j.v!==1||typeof j.gym!=='object'||typeof j.run!=='object')throw 0;S=j;save();closeSheet();render();toast('Copia recuperada')}).catch(()=>toast('Ese archivo no es una copia de la app'))};
   $('#sv').onclick=()=>{S.name=$('#nm').value.trim().slice(0,24);S.weekOverride=$('#wo').value?+$('#wo').value:null;save();closeSheet();render()};
   let armed=false;$('#rs').onclick=e=>{if(!armed){armed=true;e.currentTarget.textContent='Tocá otra vez para confirmar';return}
-    S={v:1,name:S.name,start:iso(monday(today())),weekOverride:null,gym:{},run:{}};save();closeSheet();render()}}
+    S={v:1,name:S.name,start:iso(monday(today())),weekOverride:null,gym:{},run:{},runOv:S.runOv||{}};save();closeSheet();render()}}
 
 /* ---------- cronómetro ---------- */
 const T={segs:[],i:0,end:0,left:0,on:false,iv:null,kind:'',w:1,date:'',ac:null,wl:null};
