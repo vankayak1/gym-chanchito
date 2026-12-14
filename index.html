@@ -217,6 +217,7 @@ svg.ic{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.9;str
 @keyframes up{from{transform:translate(-50%,60%);opacity:0}}
 .panel.full{top:0;max-height:none;border-radius:0;display:flex;flex-direction:column;align-items:center;text-align:center;gap:14px;padding-top:calc(env(safe-area-inset-top) + 18px)}
 .grab{width:42px;height:5px;border-radius:9px;background:var(--p300);margin:-8px auto 14px;opacity:.7}
+.wrow{position:relative}.ib.edd{margin-left:auto;min-width:40px;min-height:40px;border-radius:12px;background:transparent;color:var(--p700);font-size:18px}
 .erow{display:flex;align-items:center;gap:6px;margin-bottom:8px}
 .erow .et{flex:1;min-width:0;min-height:44px;border-radius:14px;border:1px solid var(--glass-line);background:var(--field);padding:0 8px;font-weight:600}
 .erow input{width:52px;min-height:44px;border-radius:14px;border:1px solid var(--glass-line);background:var(--field);text-align:center;font-weight:700}
@@ -613,6 +614,7 @@ const KG={hipthrust:[40,2.5],rdl:[30,2.5],bulgara:[6,1,1],prensa:[60,5],abduc:[3
 Object.values(WK).forEach(W=>W.ex.forEach(e=>{const k=KG[e.id];if(k){e.kg=k[0];e.inc=k[1];e.u=k[2]?1:0}}));
 const PLAN={1:{gym:'A'},2:{run:'easy'},3:{gym:'B',run:'short'},4:{run:'quality'},5:{gym:'C'},6:{run:'long'},0:{run:'recovery'}};
 const ORDER=[1,2,3,4,5,6,0];
+const dayPlan=dow=>(S.plan&&S.plan[dow])||PLAN[dow];
 const PW=[null,{r:60,k:120,n:8},{r:120,k:120,n:6},{r:180,k:120,n:6},{r:240,k:120,n:5},{r:300,k:60,n:5},{r:480,k:60,n:3},{r:600,k:60,n:3},{r:1200,k:0,n:1}];
 const QW=[null,{f:20,e:100,n:6},{f:20,e:90,n:7},{f:30,e:90,n:6},{f:30,e:90,n:7},{f:45,e:90,n:6},{f:60,e:90,n:6},{f:60,e:75,n:7},{f:90,e:90,n:6}];
 const LM=[null,30,32,35,38,40,42,45,50];
@@ -634,7 +636,7 @@ const monday=d=>{const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.se
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let S=load();
 function load(){try{const j=JSON.parse(localStorage.getItem(KEY));if(j&&j.v===1)return j}catch(e){}
-  return {v:1,name:'',start:iso(monday(new Date())),weekOverride:null,gym:{},run:{},runOv:{}}}
+  return {v:1,name:'',start:iso(monday(new Date())),weekOverride:null,gym:{},run:{},runOv:{},plan:{}}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 const today=()=>new Date();
 function planWeek(){if(S.weekOverride)return S.weekOverride;
@@ -677,8 +679,8 @@ const gk=(d,id)=>d+'|'+id;
 const gymDone=(d,id)=>!!(S.gym[gk(d,id)]&&S.gym[gk(d,id)].done);
 const runDone=(d,k)=>!!(S.run[gk(d,k)]&&S.run[gk(d,k)].done);
 function weekSummary(mon){
-  const out={done:0,total:7,days:[]};
-  ORDER.forEach(dow=>{const d=iso(dateFor(mon,dow)),p=PLAN[dow],flags=[];
+  const out={done:0,total:Math.max(1,ORDER.reduce((n,dw)=>{const q=dayPlan(dw);return n+(q.gym?1:0)+(q.run&&q.run!=='recovery'?1:0)},0)),days:[]};
+  ORDER.forEach(dow=>{const d=iso(dateFor(mon,dow)),p=dayPlan(dow),flags=[];
     if(p.gym){const x=gymDone(d,p.gym);flags.push(x);if(x)out.done++}
     if(p.run){const x=runDone(d,p.run);flags.push(x);if(x&&p.run!=='recovery')out.done++;else if(x)out.bonus=1}
     out.days.push({dow,date:d,flags})});
@@ -827,7 +829,7 @@ function weekStrip(mon){const s=weekSummary(mon),t=iso(today());
   return `<div class="strip">${s.days.map(d=>`<div class="dayp ${d.date===t?'today':''}"><span>${DL[d.dow]}</span><b>${parse(d.date).getDate()}</b><span class="dots">${d.flags.map(f=>`<i class="${f?'on':''}"></i>`).join('')}</span></div>`).join('')}</div>`}
 function ring(done,total){const c=2*Math.PI*45,o=c*(1-Math.min(1,done/total));
   return `<div class="ring"><svg viewBox="0 0 110 110"><circle class="tr" cx="55" cy="55" r="45"/><circle class="fg" cx="55" cy="55" r="45" style="--c:${c};--o:${o}"/></svg><b>${done}/${total}</b></div>`}
-function sessCards(d,dow,later){const p=PLAN[dow],ds=iso(d),w=planWeek(),out=[];
+function sessCards(d,dow,later){const p=dayPlan(dow),ds=iso(d),w=planWeek(),out=[];
   if(p.gym){const g=WK[p.gym],dn=gymDone(ds,p.gym);
     out.push(`<button class="sess glass" data-go="gym" data-id="${p.gym}" data-date="${ds}"><span class="badge ${dn?'done':''}">${dn?ICON_OK:ICON_GYM}</span><span class="grow"><h3>${g.n} · ${g.sub}</h3><span class="muted small">${g.ex.length} ejercicios · unos ${g.mins} min</span></span>${later?'':dn?'<span class="chip ok">Hecho</span>':'<span class="chip hot">Empezar</span>'}</button>`)}
   if(p.run){const r=runSession(p.run,w),dn=runDone(ds,p.run);
@@ -839,7 +841,7 @@ function vHoy(){const d=today(),mon=monday(d),sum=weekSummary(mon),w=planWeek(),
   <div class="eyebrow" style="margin:4px 4px 0">Hoy</div>
   ${sessCards(d,d.getDay())}
   ${(()=>{const tm=addDays(d,1);return `<div class="opt soon"><div class="eyebrow" style="margin:4px 4px 0">Mañana · ${DIAS[tm.getDay()]}</div>${sessCards(tm,tm.getDay(),1)}</div>`})()}
-  <section class="glass card love" style="margin-top:auto"><svg class="ic heart" viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z"/></svg><div><b>Para Ernestina</b><div class="muted small">Te amo mucho. Hecha con amor para vos, serie por serie.</div></div></section>
+  <section class="glass card love" style="margin-top:auto"><svg class="ic heart" viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z"/></svg><div><b>Para ${esc(S.name||'Ernestina')}</b><div class="muted small">Te amo mucho. Hecha con amor para vos, serie por serie.</div></div></section>
   <section class="glass card" style="padding:10px 14px"><div class="eyebrow">Consejo del día</div><p style="margin:3px 0 0;font-weight:600;font-size:14px">${TIPS[d.getDay()]}</p></section>`}
 function bindHoy(){bindSess();fitView()}
 function bindSess(){document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{
@@ -848,11 +850,19 @@ function bindSess(){document.querySelectorAll('[data-go]').forEach(b=>b.onclick=
 
 /* ---------- Semana ---------- */
 function vSemana(){const mon=monday(today()),t=iso(today()),w=planWeek();
-  return ORDER.map(dow=>{const d=dateFor(mon,dow),ds=iso(d),p=PLAN[dow],pills=[];
+  return ORDER.map(dow=>{const d=dateFor(mon,dow),ds=iso(d),p=dayPlan(dow),pills=[];
     if(p.gym){const g=WK[p.gym],dn=gymDone(ds,p.gym);pills.push(`<button class="pill ${dn?'done':''}" data-go="gym" data-id="${p.gym}" data-date="${ds}">${dn?ICON_OK:ICON_GYM}<span>${g.n}<small> ${g.sub}</small></span></button>`)}
     if(p.run){const r=runSession(p.run,w),dn=runDone(ds,p.run);pills.push(`<button class="pill ${dn?'done':''}" data-go="run" data-kind="${p.run}" data-date="${ds}">${dn?ICON_OK:ICON_RUN}<span>${r.title}<small> ${r.mins} min${p.run==='recovery'?' · opcional':''}</small></span></button>`)}
-    return `<div class="wrow glass ${ds===t?'now':''}"><div class="wd"><small>${DIAS[dow].slice(0,3)}</small><b>${d.getDate()}</b></div><div class="pills">${pills.join('')}</div></div>`}).join('')}
-function bindSemana(){bindSess()}
+    return `<div class="wrow glass ${ds===t?'now':''}"><div class="wd"><small>${DIAS[dow].slice(0,3)}</small><b>${d.getDate()}</b></div><div class="pills">${pills.join('')||'<span class="muted small">Descanso</span>'}</div><button class="ib edd" data-dow="${dow}" aria-label="Editar ${DIAS[dow]}">✎</button></div>`}).join('')}
+function bindSemana(){bindSess();document.querySelectorAll('.edd').forEach(b=>b.onclick=()=>editDay(+b.dataset.dow))}
+function editDay(dow){const p=dayPlan(dow),mod=S.plan&&S.plan[dow];
+  sheet(`<h2>${DIAS[dow]}</h2><p class="muted small" style="margin:6px 0 12px">Elegí qué se hace este día. Vale para todas las semanas.</p>
+   <div class="stack" style="gap:10px"><label class="field">Gimnasio<select id="dg"><option value="">Ninguno</option>${Object.keys(WK).map(g=>`<option value="${g}" ${p.gym===g?'selected':''}>${WK[g].n} · ${WK[g].sub}</option>`).join('')}</select></label>
+   <label class="field">Correr<select id="dr"><option value="">Ninguno</option>${Object.keys(KIND_N).map(k=>`<option value="${k}" ${p.run===k?'selected':''}>${KIND_N[k]}</option>`).join('')}</select></label>
+   <button class="btn" id="dsv">Guardar</button><div class="row" style="gap:10px;justify-content:center"><button class="btn soft small" id="drs" ${mod?'':'disabled style="opacity:.4"'}>Volver al original</button><button class="btn soft small" id="dcl">Cancelar</button></div></div>`);
+  $('#dcl').onclick=closeSheet;
+  $('#drs').onclick=()=>{if(!mod)return;delete S.plan[dow];save();closeSheet();render()};
+  $('#dsv').onclick=()=>{const n={};if($('#dg').value)n.gym=$('#dg').value;if($('#dr').value)n.run=$('#dr').value;S.plan=S.plan||{};S.plan[dow]=n;save();closeSheet();render();toast('Día guardado')}}
 
 /* ---------- Gym ---------- */
 const HYPE=['Ese glúteo ya lo sintió','Reina del hip thrust','Una menos, vamos','Qué fuerza, mirá vos','Así se hace','Cada serie suma','Modo bestia activado','Se nota el laburo'];
@@ -868,7 +878,7 @@ Object.assign(FIG,{
  w_sent:{a:[50,42,-90,44,72,56,72,64,40],b:[50,57,-75,44,72,56,72,72,46],pr:[]},
  w_cadera:{a:[50,42,-90,50,72,50,72,52,42],b:[50,42,-90,50,72,58,56,52,42],pr:[]}});
 function steps(id){return [WSTEP].concat(WK[id].ex)}
-function defaultGym(){const dow=today().getDay();return PLAN[dow].gym||(dow===2?'B':dow===4?'C':'A')}
+function defaultGym(){const dow=today().getDay();return dayPlan(dow).gym||(dow===2?'B':dow===4?'C':'A')}
 const warmCount=L=>WARMX.filter(w=>L.warm&&L.warm[w.id]).length;
 const exFin=(L,x)=>x.warm?warmCount(L)===WARMX.length:((L.sets&&L.sets[x.id])||[]).filter(s=>s&&s.done).length===x.sets;
 const CHK='<svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
@@ -890,19 +900,19 @@ function planFor(E,sets,sg,j){const s=sets[j]||{},ok=x=>x&&x.kg!==''&&x.kg!=null
   if(kg===null)kg=sg?sg.kg:0;
   return {kg,rp:s.reps&&!isNaN(+s.reps)?+s.reps:repRange(E)[1],done:!!s.done}}
 function setsHtml(E,L,sg,how){const sets=(L.sets&&L.sets[E.id])||[],unit=isSec(E)?'seg':'reps';
-  return `<div class="sets">${how?'<p class="how">Hacé la serie y tocá el <b>✓</b>. Si usaste otro peso o hiciste otras repeticiones, tocá los números y cambialos.</p>':''}${Array.from({length:E.sets},(_,j)=>{const p=planFor(E,sets,sg,j);
+  return `<div class="sets">${how?'<p class="how">Hacé la serie y tocá el <b>✓</b>. Si usaste otro peso o hiciste otras repeticiones, tocá los números y cambialos.</p>':''}${Array.from({length:E.sets},(_,j)=>{const p=dayPlan(E,sets,sg,j);
     const val=E.bw?`<b>${p.rp} ${unit}</b><span>${p.kg?'+ '+fmtKg(p.kg)+' kg':''}</span>`:`<b>${fmtKg(p.kg)} kg</b><span>${E.u?'c/u ':''}× ${p.rp} ${unit}</span>`;
     return `<div class="srow ${p.done?'done':''}" data-i="${j}"><span class="snum"><small>Serie</small>${j+1}</span><button class="sval" aria-label="Cambiar serie ${j+1}">${val}<svg class="ic pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button><button class="chk" aria-pressed="${p.done}" aria-label="Serie ${j+1} hecha">${CHK}</button></div>`}).join('')}</div>`}
 function bindCard(card,E,key,after){
   card.querySelectorAll('.srow').forEach(row=>{const j=+row.dataset.i,ck=row.querySelector('.chk');
     ck.onclick=()=>{const q=ck.getBoundingClientRect(),r=S.gym[key]||(S.gym[key]={sets:{},warm:{},done:false});r.sets=r.sets||{};
-      const a=r.sets[E.id]=r.sets[E.id]||[],p=planFor(E,a,suggest(E,key),j),s=a[j]||(a[j]={});
+      const a=r.sets[E.id]=r.sets[E.id]||[],p=dayPlan(E,a,suggest(E,key),j),s=a[j]||(a[j]={});
       if(s.done)s.done=false;else{s.kg=String(p.kg);s.reps=String(p.rp);s.done=true}
       save();refreshCard(card,E,key,after);if(s.done){burst(q.left+20,q.top+20,8);startRest(E.rest,HYPE[Math.floor(Math.random()*HYPE.length)])}};
     row.querySelector('.sval').onclick=()=>openSetEditor(card,E,key,j,after)})}
 function refreshCard(card,E,key,after){const box=card.querySelector('.sets'),how=!!box.querySelector('.how');
   box.outerHTML=setsHtml(E,S.gym[key]||{sets:{},warm:{}},suggest(E,key),how);bindCard(card,E,key,after);if(after)after()}
-function openSetEditor(card,E,key,j,after){const r0=S.gym[key]||{sets:{}},p=planFor(E,(r0.sets&&r0.sets[E.id])||[],suggest(E,key),j),sec=isSec(E);
+function openSetEditor(card,E,key,j,after){const r0=S.gym[key]||{sets:{}},p=dayPlan(E,(r0.sets&&r0.sets[E.id])||[],suggest(E,key),j),sec=isSec(E);
   const ks=E.bw?1:(E.inc||2.5),rs=sec?5:1;
   sheet(`<div class="eyebrow">${esc(E.n)}</div><h2 style="margin:4px 0 2px">Serie ${j+1} de ${E.sets}</h2><p class="muted" style="margin:0 0 8px">Anotá lo que hiciste de verdad. Las series que siguen toman este peso.</p>
    <div class="stepper"><span>${E.bw?'Peso extra':'Kilos'}${E.u?'<small>por mancuerna</small>':E.bw?'<small>opcional</small>':''}</span><div class="stp"><button data-t="ekg" data-d="${-ks}" aria-label="Menos peso">−</button><input id="ekg" inputmode="decimal" aria-label="Kilos" value="${fmtKg(p.kg)}"><button data-t="ekg" data-d="${ks}" aria-label="Más peso">+</button></div></div>
@@ -1102,7 +1112,7 @@ function openSettings(){sheet(`<h2>Ajustes</h2><div class="stack" style="margin-
   $('#rcf').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{const j=JSON.parse(t);if(!j||j.v!==1||typeof j.gym!=='object'||typeof j.run!=='object')throw 0;S=j;save();closeSheet();render();toast('Copia recuperada')}).catch(()=>toast('Ese archivo no es una copia de la app'))};
   $('#sv').onclick=()=>{S.name=$('#nm').value.trim().slice(0,24);S.weekOverride=$('#wo').value?+$('#wo').value:null;save();closeSheet();render()};
   let armed=false;$('#rs').onclick=e=>{if(!armed){armed=true;e.currentTarget.textContent='Tocá otra vez para confirmar';return}
-    S={v:1,name:S.name,start:iso(monday(today())),weekOverride:null,gym:{},run:{},runOv:S.runOv||{}};save();closeSheet();render()}}
+    S={v:1,name:S.name,start:iso(monday(today())),weekOverride:null,gym:{},run:{},runOv:S.runOv||{},plan:S.plan||{}};save();closeSheet();render()}}
 
 /* ---------- cronómetro ---------- */
 const T={segs:[],i:0,end:0,left:0,on:false,iv:null,kind:'',w:1,date:'',ac:null,wl:null};
